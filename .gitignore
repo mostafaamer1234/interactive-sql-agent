@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.db
+.sqlagent_prefs.json
+evals/results.jsonl
+.venv/
+.env

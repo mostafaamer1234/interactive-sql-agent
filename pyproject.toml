@@ -1,0 +1,12 @@
+[project]
+name = "sqlagent"
+version = "0.1.0"
+description = "Human-in-the-loop natural-language-to-SQL agent built on Claude"
+requires-python = ">=3.10"
+dependencies = ["anthropic"]
+
+[project.scripts]
+sqlagent = "sqlagent.cli:main"
+
+[tool.setuptools]
+packages = ["sqlagent"]

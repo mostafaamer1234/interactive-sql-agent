@@ -1,0 +1,45 @@
+{
+  "_about": "Business definitions the agent consults before guessing. Edit freely; each entry can carry a canonical SQL fragment.",
+  "terms": {
+    "gross revenue": {
+      "definition": "Sum of item value after order discount, excluding cancelled and pending orders. Shipping excluded.",
+      "sql": "SUM(oi.quantity * oi.unit_price * (1 - o.discount_pct)) with o.status NOT IN ('cancelled','pending')",
+      "aliases": ["revenue", "sales", "gmv", "turnover"]
+    },
+    "net revenue": {
+      "definition": "Gross revenue minus refund amounts for those orders.",
+      "sql": "gross revenue - COALESCE(SUM(r.amount), 0) from refunds r joined on order_id",
+      "aliases": ["net sales"]
+    },
+    "cash collected": {
+      "definition": "Sum of payments.amount by paid_at date (includes shipping).",
+      "sql": "SUM(p.amount) FROM payments p",
+      "aliases": ["payments", "collections"]
+    },
+    "order count": {
+      "definition": "Number of distinct orders, excluding cancelled orders unless the user says otherwise.",
+      "sql": "COUNT(DISTINCT o.order_id) with o.status <> 'cancelled'",
+      "aliases": ["number of orders", "orders"]
+    },
+    "aov": {
+      "definition": "Average order value = gross revenue / order count over the same orders.",
+      "aliases": ["average order value", "basket size"]
+    },
+    "gross margin": {
+      "definition": "Gross revenue minus SUM(oi.quantity * p.unit_cost).",
+      "aliases": ["margin", "profit"]
+    },
+    "active customer": {
+      "definition": "AMBIGUOUS in this business: either customers.is_active = 1 (account open) or customers with at least one non-cancelled order in the period. Ask.",
+      "aliases": ["active customers", "active users"]
+    },
+    "region": {
+      "definition": "Sales region from regions.name via customers.region_id (not the same as country).",
+      "aliases": ["territory", "geo"]
+    },
+    "category": {
+      "definition": "categories is a two-level tree: top-level rows have parent_id NULL (Electronics, Home, Office); products point at the child level.",
+      "aliases": ["product line", "department"]
+    }
+  }
+}
