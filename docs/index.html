@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quarry — ask your database</title>
+  <meta name="description" content="Ask a database questions in plain English. Quarry checks the schema, asks back when a question is ambiguous, and verifies every query before answering.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/app.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1c19'/%3E%3Cpath d='M9 11h14M9 16h14M9 21h8' stroke='%23e9b44c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="rail" id="rail" aria-label="Workspace">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7"/><path d="M9 11h14M9 16h14M9 21h8"/></svg>
+      <div>
+        <div class="wordmark">Quarry</div>
+        <div class="tagline">asks back before it answers</div>
+      </div>
+      <button class="icon-btn rail-close" id="railClose" aria-label="Close panel">
+        <svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg>
+      </button>
+    </div>
+
+    <section class="rail-section">
+      <div class="label">Run on</div>
+      <div class="segmented" role="tablist" id="engineSwitch">
+        <button role="tab" data-engine="browser">Browser</button>
+        <button role="tab" data-engine="local">Local</button>
+        <button role="tab" data-engine="cli">Terminal</button>
+      </div>
+      <p class="engine-note" id="engineNote"></p>
+    </section>
+
+    <section class="rail-section grow">
+      <div class="label row">
+        <span>Database</span>
+        <span class="muted mono" id="dbName">—</span>
+      </div>
+      <div class="schema" id="schema"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    </section>
+
+    <section class="rail-section">
+      <div class="label row">
+        <span>Remembered answers</span>
+        <button class="link" id="forgetBtn" hidden>Forget all</button>
+      </div>
+      <ul class="prefs" id="prefs"></ul>
+    </section>
+
+    <footer class="rail-foot">
+      <button class="ghost" id="settingsBtn">
+        <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg>
+        Settings
+      </button>
+      <button class="ghost" id="themeBtn" aria-label="Toggle theme">
+        <svg viewBox="0 0 20 20"><path d="M16 12.5A6.5 6.5 0 017.5 4a6.5 6.5 0 108.5 8.5z"/></svg>
+      </button>
+      <a class="ghost" href="https://github.com/mostafaamer1234/interactive-sql-agent" target="_blank" rel="noopener" aria-label="Source on GitHub">
+        <svg viewBox="0 0 20 20"><path d="M7 15.5c-3 .9-3-1.5-4.2-1.8M12.8 17.5v-2.7c0-.8.1-1.3-.4-1.8 2-.2 4.1-1 4.1-4.5a3.5 3.5 0 00-1-2.4 3.2 3.2 0 00-.1-2.4s-.8-.2-2.5.9a8.6 8.6 0 00-4.5 0C6.7 3.5 5.9 3.7 5.9 3.7a3.2 3.2 0 00-.1 2.4 3.5 3.5 0 00-1 2.4c0 3.5 2.1 4.3 4.1 4.5-.4.4-.5 1-.4 1.8v2.7"/></svg>
+      </a>
+    </footer>
+  </aside>
+
+  <main class="desk">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open panel">
+        <svg viewBox="0 0 20 20"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
+      </button>
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">Starting…</span></div>
+      <button class="ghost small" id="newBtn" title="Start a new conversation">
+        <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg> New thread
+      </button>
+    </header>
+
+    <div class="thread" id="thread" aria-live="polite"></div>
+
+    <form class="composer" id="composer">
+      <div class="composer-box">
+        <textarea id="input" rows="1" placeholder="Ask about customers, orders, revenue…" autocomplete="off"></textarea>
+        <button class="send" id="sendBtn" type="submit" aria-label="Ask">
+          <svg viewBox="0 0 20 20"><path d="M4 10h11M11 5l5 5-5 5"/></svg>
+        </button>
+      </div>
+      <div class="composer-hint"><kbd>Enter</kbd> to ask · <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line · read-only, nothing is ever written</div>
+    </form>
+  </main>
+</div>
+
+<dialog class="sheet" id="settings">
+  <form method="dialog" class="sheet-body" id="settingsForm">
+    <header><h2>Settings</h2><button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+
+    <fieldset data-for="browser">
+      <legend>Browser engine</legend>
+      <label>API key
+        <input type="password" id="keyInput" placeholder="Paste your API key (sk-ant-…)" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="check"><input type="checkbox" id="keyRemember"> Remember on this device</label>
+      <p class="hint">The key stays in this browser and is sent only to the model API. Without “remember”, it is forgotten when you close the tab.</p>
+    </fieldset>
+
+    <fieldset data-for="local">
+      <legend>Local engine</legend>
+      <label>Agent address
+        <input id="localUrl" value="http://127.0.0.1:8765" spellcheck="false">
+      </label>
+      <p class="hint">Start it with <code>python -m sqlagent.web</code> in the project folder. It uses your own credentials and database.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Model</legend>
+      <div class="two">
+        <label>Model id <input id="modelInput" spellcheck="false"></label>
+        <label>Effort
+          <select id="effortInput"><option>low</option><option>medium</option><option selected>high</option><option>xhigh</option><option>max</option></select>
+        </label>
+      </div>
+      <p class="hint">Applies to the browser engine. The local engine uses the settings it was started with.</p>
+    </fieldset>
+
+    <footer><button class="primary" value="save" id="saveSettings">Save</button></footer>
+  </form>
+</dialog>
+
+<template id="cliTpl">
+  <section class="cli-panel">
+    <div class="eyebrow">Terminal mode</div>
+    <h1 class="display">Prefer a terminal? Same agent, no browser.</h1>
+    <p class="lede">The command-line version asks the same clarifying questions inline. Type a number to pick an option, or add <code>!</code> to remember the answer.</p>
+    <ol class="steps">
+      <li><span>Get the code</span><pre><code>git clone https://github.com/mostafaamer1234/interactive-sql-agent.git
+cd interactive-sql-agent</code></pre></li>
+      <li><span>Install</span><pre><code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt</code></pre></li>
+      <li><span>Add credentials</span><pre><code>export LLM_API_KEY=your-key</code></pre></li>
+      <li><span>Ask away</span><pre><code>python -m sqlagent.cli</code></pre></li>
+    </ol>
+    <p class="lede small">Want this interface with your own database? Run <code>python -m sqlagent.web --db your.sqlite</code> and open <code>http://127.0.0.1:8765</code>.</p>
+  </section>
+</template>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>

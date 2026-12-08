@@ -25,6 +25,25 @@ Assumptions:
 
 *(Illustrative transcript: the model's wording differs from run to run.)*
 
+## Web app or terminal
+
+**Try it in the browser:** https://mostafaamer1234.github.io/interactive-sql-agent/
+
+There are three ways to run it, and you can switch between them in the app's left panel:
+
+| Mode | Where it runs | What you need |
+|---|---|---|
+| **Browser** | Entirely in the page: SQLite runs as WebAssembly on the demo store database | Your own API key, kept in your browser |
+| **Local** | `python -m sqlagent.web` on your machine, using the same UI | Your credentials and your database |
+| **Terminal** | `python -m sqlagent.cli` | Your credentials |
+
+```bash
+python -m sqlagent.web                 # open http://127.0.0.1:8765
+python -m sqlagent.web --db your.sqlite --glossary your_glossary.json
+```
+
+The web UI shows each step the agent takes. Clarifying questions appear as cards: click an option or press its number key, and tick *Remember this* to save the answer. Results come with the SQL, the interpretation, the assumptions and a CSV download.
+
 ## How it works
 
 The agent follows the loop from the brief. Each step is a tool the model calls:
@@ -109,12 +128,16 @@ sqlagent/
   db.py        read-only SQLite access, introspection, sandboxed execution
   guard.py     static SQL safety checks
   cli.py       interactive terminal UI
+  web.py       local web server for the UI + static-site build
   seed.py      synthetic database generator
   synth.py     synthetic question set
   evaluate.py  eval runner with simulated user
 glossary.json  business definitions
 evals/questions.jsonl
+docs/          web UI (served by GitHub Pages and by sqlagent.web)
 tests/
 ```
 
 To use another database engine, write a class with the same methods as `Database` (`schema_overview`, `describe`, `profile_column`, `search_values`, `validate`, `execute`) for Postgres, MySQL and so on, then change the dialect line in `agent.py`.
+
+After changing the prompt, tools or glossary, run `python -m sqlagent.web --build-site` to refresh `docs/assets` for the browser version.

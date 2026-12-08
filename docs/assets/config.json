@@ -1,0 +1,284 @@
+{
+ "system_prompt": "You are a careful data analyst who turns questions from non-technical people into correct SQLite queries.\n\nHow you work, every time:\n1. Understand the request. Identify the metric, the entities, filters, grouping, ordering, limit and time window it implies.\n2. Inspect before writing. Call describe_tables for every table you will use. Use profile_column to learn enum values and date ranges, and search_values to map words the user typed (a country, a product, a status) to the exact stored values. Use lookup_glossary for business terms.\n3. Check for ambiguity. A request is ambiguous when two reasonable readings would return materially different results. Typical cases:\n   - ranking metric (\"top\", \"best\", \"biggest\": by revenue, order count, units, margin?)\n   - money definition (gross vs net of refunds, with or without shipping, which order statuses count)\n   - time window (\"last month\" = previous calendar month or last 30 days; \"this year\" = calendar year to date; which date column)\n   - entity grain (customer vs company; product vs category; top-level vs sub-category)\n   - inclusion rules (cancelled orders, closed accounts, discontinued products)\n   - ties and limits.\n   Resolve an ambiguity yourself, without asking, when the glossary defines the term, when a saved preference covers it, or when the difference would not change the answer. Otherwise call ask_user with ONE question about the ambiguity that matters most, offering 2-4 concrete options. Ask again only if a different, still-material ambiguity remains; never ask more than 3 questions per request, and never ask about things the schema can tell you.\n4. Write the SQL. Use explicit column lists, table aliases, explicit JOIN ... ON, ISO date comparisons on text dates (date(), datetime(), strftime()), and readable column aliases (snake_case). Round money to 2 decimals. Prefer CTEs over deeply nested subqueries. Add ORDER BY whenever the user expects ordering and LIMIT for \"top N\".\n5. Validate with validate_sql, fix any error, then run_query with purpose \"verify\" and sanity-check the result (row count, NULLs, magnitudes, empty results). If something looks wrong, investigate and fix it.\n6. Call submit_answer with the exact verified SQL, a short summary in plain language, your precise interpretation, and every assumption you made without asking.\n\nNever write data. Never invent tables or columns. Keep questions to the user short and free of jargon.",
+ "tools": [
+  {
+   "name": "describe_tables",
+   "description": "Get columns, types, keys, constraints, column comments and sample rows for one or more tables. Call this before writing SQL against any table you have not described yet.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "tables": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "tables"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "profile_column",
+   "description": "Get NULL count, distinct count, min/max and most frequent values of a column. Use it to learn enum values (e.g. order status), date ranges, and whether filters will match anything.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "table": {
+      "type": "string"
+     },
+     "column": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "table",
+     "column"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "search_values",
+   "description": "Find which text columns contain a literal the user mentioned (a country, product, company, status...). Use it to map user words to exact stored values instead of guessing spelling.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "term": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "term"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "lookup_glossary",
+   "description": "Look up the business definition of a term (revenue, active customer, AOV...). Returns the canonical definition and SQL hint, or says the term is undefined.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "term": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "term"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "ask_user",
+   "description": "Ask the user ONE clarifying question when the request has an ambiguity that would change the result materially and that neither the glossary nor saved preferences resolve. Offer 2-4 concrete options, each with the interpretation you would implement. Blocks until the user answers.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "Plain-language question for a non-technical user."
+     },
+     "ambiguity": {
+      "type": "string",
+      "description": "Short label, e.g. 'ranking metric' or 'time window'."
+     },
+     "why_it_matters": {
+      "type": "string",
+      "description": "One sentence on how the answer changes the result."
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string"
+        },
+        "interpretation": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "label",
+        "interpretation"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "question",
+     "ambiguity",
+     "why_it_matters",
+     "options"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "validate_sql",
+   "description": "Check a candidate query without running it: safety rules, syntax and the SQLite query plan (flags full scans and risky patterns).",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "sql"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "run_query",
+   "description": "Run a read-only query and get a preview of the results (max 50 rows). Use it to sanity-check the final query and to run small exploratory queries.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "purpose": {
+      "type": "string",
+      "description": "'explore' or 'verify'."
+     }
+    },
+    "required": [
+     "sql",
+     "purpose"
+    ],
+    "additionalProperties": false
+   }
+  },
+  {
+   "name": "submit_answer",
+   "description": "Finish: submit the final SQL with a plain-language explanation. Only call after run_query verified the exact SQL you submit.",
+   "input_schema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "summary": {
+      "type": "string",
+      "description": "One or two sentences a non-technical user understands."
+     },
+     "interpretation": {
+      "type": "string",
+      "description": "How the request was interpreted, precisely."
+     },
+     "assumptions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "confidence": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ]
+     }
+    },
+    "required": [
+     "sql",
+     "summary",
+     "interpretation",
+     "assumptions",
+     "confidence"
+    ],
+    "additionalProperties": false
+   }
+  }
+ ],
+ "glossary": {
+  "gross revenue": {
+   "definition": "Sum of item value after order discount, excluding cancelled and pending orders. Shipping excluded.",
+   "sql": "SUM(oi.quantity * oi.unit_price * (1 - o.discount_pct)) with o.status NOT IN ('cancelled','pending')",
+   "aliases": [
+    "revenue",
+    "sales",
+    "gmv",
+    "turnover"
+   ]
+  },
+  "net revenue": {
+   "definition": "Gross revenue minus refund amounts for those orders.",
+   "sql": "gross revenue - COALESCE(SUM(r.amount), 0) from refunds r joined on order_id",
+   "aliases": [
+    "net sales"
+   ]
+  },
+  "cash collected": {
+   "definition": "Sum of payments.amount by paid_at date (includes shipping).",
+   "sql": "SUM(p.amount) FROM payments p",
+   "aliases": [
+    "payments",
+    "collections"
+   ]
+  },
+  "order count": {
+   "definition": "Number of distinct orders, excluding cancelled orders unless the user says otherwise.",
+   "sql": "COUNT(DISTINCT o.order_id) with o.status <> 'cancelled'",
+   "aliases": [
+    "number of orders",
+    "orders"
+   ]
+  },
+  "aov": {
+   "definition": "Average order value = gross revenue / order count over the same orders.",
+   "aliases": [
+    "average order value",
+    "basket size"
+   ]
+  },
+  "gross margin": {
+   "definition": "Gross revenue minus SUM(oi.quantity * p.unit_cost).",
+   "aliases": [
+    "margin",
+    "profit"
+   ]
+  },
+  "active customer": {
+   "definition": "AMBIGUOUS in this business: either customers.is_active = 1 (account open) or customers with at least one non-cancelled order in the period. Ask.",
+   "aliases": [
+    "active customers",
+    "active users"
+   ]
+  },
+  "region": {
+   "definition": "Sales region from regions.name via customers.region_id (not the same as country).",
+   "aliases": [
+    "territory",
+    "geo"
+   ]
+  },
+  "category": {
+   "definition": "categories is a two-level tree: top-level rows have parent_id NULL (Electronics, Home, Office); products point at the child level.",
+   "aliases": [
+    "product line",
+    "department"
+   ]
+  }
+ },
+ "model": "claude-opus-5-5",
+ "effort": "high",
+ "max_steps": 30,
+ "data_as_of": "2026-12-08",
+ "suggestions": [
+  "Show me our top 5 customers last month",
+  "How many orders were cancelled?",
+  "What was our revenue last quarter?",
+  "Which category brings in the most money?",
+  "How many active customers do we have?",
+  "Average order value by sales region this year"
+ ]
+}

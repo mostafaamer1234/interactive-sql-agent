@@ -5,3 +5,5 @@ __pycache__/
 evals/results.jsonl
 .venv/
 .env
+
+!docs/assets/demo.db
