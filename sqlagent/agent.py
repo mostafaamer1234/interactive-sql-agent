@@ -1,8 +1,8 @@
 """The agent loop: understand -> inspect schema -> check ambiguity -> clarify (human
 in the loop) -> generate SQL -> validate -> verify by running -> submit.
 
-Runs on the Claude Messages API with a manual tool loop so the app keeps full
-control of the clarification gate, the SQL sandbox and the step budget.
+Uses a manual tool loop so the app keeps full control of the clarification
+gate, the SQL sandbox and the step budget.
 """
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ import datetime as dt
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
-from . import tools as T
+from . import llm, tools as T
 from .db import Database
 
-MODEL = "claude-opus-5-5"
+MODEL = llm.model()
 
 SYSTEM_PROMPT = """You are a careful data analyst who turns questions from non-technical people into correct SQLite queries.
 
@@ -59,10 +59,7 @@ class SQLAgent:
         self.max_steps = max_steps
         self.today = today
         self.on_event = on_event or (lambda kind, data: None)
-        if client is None:
-            import anthropic  # imported lazily so tests run without the SDK
-            client = anthropic.Anthropic()
-        self.client = client
+        self.client = client if client is not None else llm.make_client()
         self.messages: list[dict] = []  # kept across questions so follow-ups have context
         self._system = [
             {"type": "text", "text": SYSTEM_PROMPT},
@@ -133,9 +130,6 @@ class SQLAgent:
             system=self._system,
             tools=[{**t, "strict": True} for t in T.TOOLS],
             messages=self.messages,
-            thinking={"type": "adaptive"},
             output_config={"effort": self.effort},
-            cache_control={"type": "ephemeral"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",  # re-run on a fallback model if a safety classifier declines
+            **llm.request_options(),
         )

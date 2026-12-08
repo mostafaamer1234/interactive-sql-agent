@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from sqlagent import guard, tools as T
+from sqlagent import guard, llm, tools as T
 from sqlagent.agent import SQLAgent
 from sqlagent.db import Database, QueryError
 from sqlagent.evaluate import results_match, simulated_user
@@ -218,7 +218,7 @@ class AgentLoopTests(unittest.TestCase):
                                            assumptions=[], confidence="high"))])
         SQLAgent(self.db, ask=no_ask, client=client, today=TODAY).ask_question("q")
         req = client.requests[0]
-        self.assertEqual(req["model"], "claude-opus-5-5")
+        self.assertEqual(req["model"], llm.model())
         self.assertEqual(req["thinking"], {"type": "adaptive"})
         self.assertEqual(req["output_config"], {"effort": "high"})
         self.assertNotIn("tool_choice", req)

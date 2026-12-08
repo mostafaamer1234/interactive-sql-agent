@@ -6,7 +6,7 @@ Scores per case:
                  (column names, extra columns and float noise ignored)
 
     python -m sqlagent.evaluate --db eval.db --limit 5
-Every case calls the Claude API (billed).
+Every case calls the LLM API (billed).
 """
 from __future__ import annotations
 

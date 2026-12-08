@@ -45,7 +45,7 @@ The agent follows the loop from the brief. Each step is a tool the model calls:
 - **Business glossary** ([glossary.json](glossary.json)): gross vs. net revenue, AOV, margin, and the order statuses that count. Terms that are truly unsettled (such as "active customer") are marked AMBIGUOUS, so the agent knows to ask about them.
 - **Saved preferences**: answers you save are stored in `.sqlagent_prefs.json` and sent with every later request, so the agent doesn't ask the same question twice.
 - **Follow-up questions** ("and for Europe only?") continue the same conversation. `:reset` clears it.
-- **Claude API settings**: `claude-opus-5-5` with adaptive thinking, effort `high`, strict tool schemas, a frozen system prompt with prompt caching (today's date and preferences go in the user turn so the cache keeps hitting), and server-side refusal fallbacks (`fallbacks: "default"`). Token use and cache reads are printed after each answer.
+- **Model settings** (all in [sqlagent/llm.py](sqlagent/llm.py)): adaptive reasoning, effort `high`, strict tool schemas, a frozen system prompt with prompt caching (today's date and preferences go in the user turn so the cache keeps hitting), and automatic retry on a fallback model if a request is declined. Token use and cache reads are printed after each answer.
 
 ## Synthetic data
 
@@ -61,7 +61,13 @@ Requires Python 3.10+.
 pip install -r requirements.txt
 ```
 
-To sign in, use `ant auth login` or set `ANTHROPIC_API_KEY`.
+Set your API key:
+
+```bash
+export LLM_API_KEY=...
+```
+
+Optionally set `LLM_MODEL` to choose a different model.
 
 ```bash
 python -m sqlagent.cli
@@ -81,7 +87,7 @@ python -m sqlagent.cli --db path/to/your.sqlite --glossary your_glossary.json
 python -m sqlagent.evaluate --limit 5
 ```
 
-The eval calls the Claude API for every case, so it costs money. Use `--limit` or `--ids` to run only some cases.
+The eval calls the LLM API for every case, so it costs money. Use `--limit` or `--ids` to run only some cases.
 
 Interactive commands: `:help`, `:schema`, `:prefs`, `:forget`, `:reset`, `:run`, `:quit`. Add `-v` to see the model's notes between tool calls.
 
@@ -98,6 +104,7 @@ The 37 offline tests cover the guard, the sandbox (authorizer, read-only mode, t
 ```
 sqlagent/
   agent.py     agent loop + system prompt
+  llm.py       model and client configuration
   tools.py     tool schemas, tool implementations, preferences
   db.py        read-only SQLite access, introspection, sandboxed execution
   guard.py     static SQL safety checks

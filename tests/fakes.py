@@ -1,4 +1,4 @@
-"""A scripted stand-in for the Anthropic client, so the loop can be tested offline."""
+"""A scripted stand-in for the LLM client, so the loop can be tested offline."""
 from __future__ import annotations
 
 import copy
